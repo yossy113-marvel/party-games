@@ -151,8 +151,8 @@
   .die2d.kept{transform:translateY(64%); outline:4px solid #f59e0b}
   .die2d.rolling{animation:dieRoll .16s linear infinite}
   .die2d.mixing{animation:dieMix .22s linear infinite}
-  @keyframes dieMix{0%{transform:translate(0,6px) rotate(-14deg)}33%{transform:translate(7px,-16px) rotate(12deg)}66%{transform:translate(-7px,-4px) rotate(20deg)}100%{transform:translate(0,6px) rotate(-14deg)}}
-  .bowl2d{position:absolute; left:50%; bottom:16%; width:min(58%,340px); aspect-ratio:2.15/1;
+  @keyframes dieMix{0%{transform:translate(0,-30px) rotate(-14deg)}33%{transform:translate(7px,-54px) rotate(12deg)}66%{transform:translate(-7px,-40px) rotate(20deg)}100%{transform:translate(0,-30px) rotate(-14deg)}}
+  .bowl2d{position:absolute; left:50%; bottom:28%; width:min(58%,340px); aspect-ratio:2.15/1;
     transform:translateX(-50%); z-index:3; pointer-events:none;
     background:linear-gradient(180deg,#fdf6e3 0%,#e8dcc0 45%,#b49b6d 100%);
     border-radius:0 0 999px 999px / 0 0 999px 999px;
@@ -163,7 +163,7 @@
     box-shadow:0 3px 8px rgba(0,0,0,.35)}
   .bowl2d::after{content:""; position:absolute; left:38%; right:38%; bottom:-7%; height:9%;
     background:#8a6f45; border-radius:0 0 8px 8px}
-  .bowl2d.tipping{transform:translateX(-50%) translateY(-46%) rotate(38deg); opacity:0}
+  .bowl2d.tipping{transform:translateX(-50%) translateY(-72%) rotate(38deg); opacity:0}
   @keyframes dieRoll{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-14px) rotate(9deg)}100%{transform:translateY(0) rotate(-7deg)}}
 
   .chips{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px}
@@ -775,6 +775,7 @@ var DIE = 0.84, HALF = DIE/2;
 var BOUND_X = 3.42, BOUND_Z = 2.22;
 var KEEP_Z = 3.47, KEEP_XS = [-2.16,-1.08,0,1.08,2.16]; // トレイ前壁(z=2.58)の外側にあるキープ棚の上
 var FACE_VALUES = [3,4,1,6,2,5]; // +x,-x,+y,-y,+z,-z
+var bowlLift = 0.8; // 茶碗を持ち上げる高さ。投入時にサイコロが上から落ちて跳ねる。横に広い画面では見切れないよう控えめに（resizeで調整）
 var three = null;   // {renderer, scene, camera, dice:[{mesh,pos,vel,angVel,mode,...}]}
 var use3D = false;
 
@@ -939,7 +940,7 @@ function initThree(){
     new THREE.MeshStandardMaterial({color:0x2e4a7a, roughness:0.4, metalness:0.1}));
   bowlBand2.rotation.x = Math.PI/2; bowlBand2.position.y = 0.86;
   bowlGroup.add(bowlBand2);
-  bowlGroup.position.set(0,0,0.15);
+  bowlGroup.position.set(0,bowlLift,0.15);
   bowlGroup.visible = false;
   scene.add(bowlGroup);
 
@@ -974,6 +975,7 @@ function initThree(){
     var dist = camera.aspect < 1 ? 11.2
       : (camera.aspect < 1.35 ? 10.0
       : Math.max(6.7, Math.min(9.0, 12.9/camera.aspect)));
+    bowlLift = camera.aspect < 1.35 ? 0.95 : (camera.aspect < 1.8 ? 0.8 : 0.45);
     camera.position.set(0, dist*0.78, dist*0.82);
     camera.lookAt(0,-0.1,0.62);
     camera.updateProjectionMatrix();
@@ -1087,7 +1089,7 @@ var bowlGroup = null, bowlAnim = null, mixingState = null;
 function hideBowlAll(){
   mixingState = null; bowlAnim = null;
   if(bowlGroup){ bowlGroup.visible = false; bowlGroup.rotation.set(0,0,0);
-    bowlGroup.position.set(0,0,0.15); bowlGroup.scale.set(1,1,1); }
+    bowlGroup.position.set(0,bowlLift,0.15); bowlGroup.scale.set(1,1,1); }
   var b2 = $("bowl2d");
   if(b2){ b2.classList.add("hidden"); b2.classList.remove("tipping"); }
   if(typeof fallbackMixIv !== "undefined" && fallbackMixIv){
@@ -1112,7 +1114,7 @@ function mixOrbitPos(d, n, t){
   var rad = d.mixRadius + Math.sin(t*2.3 + n*1.7)*0.16;
   return new THREE.Vector3(
     Math.cos(ang)*rad,
-    1.2 + Math.abs(Math.sin(t*5.2 + n*2.1))*0.48,
+    bowlLift + 1.2 + Math.abs(Math.sin(t*5.2 + n*2.1))*0.48,
     0.15 + Math.sin(ang)*rad*0.82);
 }
 function physicsStep(dt){
@@ -1124,21 +1126,21 @@ function physicsStep(dt){
     var bk = Math.min(1, bowlAnim.t/bowlAnim.dur);
     if(bowlAnim.mode==="in"){
       var be = 1-Math.pow(1-bk,3);
-      bowlGroup.position.y = (1-be)*0.85;
+      bowlGroup.position.y = bowlLift + (1-be)*0.85;
       var bs = 0.72 + be*0.28;
       bowlGroup.scale.set(bs,bs,bs);
-      if(bk>=1){ bowlGroup.position.y = 0; bowlGroup.scale.set(1,1,1); bowlAnim = null; }
+      if(bk>=1){ bowlGroup.position.y = bowlLift; bowlGroup.scale.set(1,1,1); bowlAnim = null; }
     } else {
       var oe = bk*bk;
       bowlGroup.rotation.x = oe*1.25;
-      bowlGroup.position.y = oe*1.5;
+      bowlGroup.position.y = bowlLift + oe*0.85;
       bowlGroup.position.z = 0.15 - oe*1.7;
       var os = 1 - oe*0.18;
       bowlGroup.scale.set(os,os,os);
       if(bk>=1){
         bowlGroup.visible = false;
         bowlGroup.rotation.set(0,0,0);
-        bowlGroup.position.set(0,0,0.15);
+        bowlGroup.position.set(0,bowlLift,0.15);
         bowlGroup.scale.set(1,1,1);
         bowlAnim = null;
       }
@@ -1165,7 +1167,7 @@ function physicsStep(dt){
     if(bowlGroup && !bowlAnim){
       bowlGroup.rotation.z = Math.sin(mt*7.3)*0.05;
       bowlGroup.rotation.x = Math.cos(mt*6.1)*0.04;
-      bowlGroup.position.y = Math.abs(Math.sin(mt*9))*0.035;
+      bowlGroup.position.y = bowlLift + Math.abs(Math.sin(mt*9))*0.035;
       bowlGroup.position.x = Math.sin(mt*8.2)*0.03;
     }
     mixingState.soundT -= dt;
@@ -1345,7 +1347,7 @@ function startMix3D(){
   if(bowlGroup){
     bowlGroup.visible = true;
     bowlGroup.rotation.set(0,0,0);
-    bowlGroup.position.set(0,0.85,0.15);
+    bowlGroup.position.set(0,bowlLift+0.85,0.15);
     bowlAnim = {t:0, dur:reducedMotion?0.15:0.38, mode:"in"};
   }
   rattleSound(reducedMotion?150:420);
@@ -1356,12 +1358,12 @@ function throw3D(){
   mixingState = null;
   if(bowlGroup){
     bowlGroup.rotation.set(0,0,0);
-    bowlGroup.position.set(0,0,0.15);
+    bowlGroup.position.set(0,bowlLift,0.15);
     bowlAnim = {t:0, dur:reducedMotion?0.2:0.55, mode:"out"};
   }
   targets.forEach(function(d){
     d.mode = "rolling"; d.rollTime = 0; d.stillTime = 0;
-    d.vel.set((Math.random()-0.5)*5.2, 2.8+Math.random()*2.0, 3.2+Math.random()*3.0);
+    d.vel.set((Math.random()-0.5)*5.2, 0.7+Math.random()*1.3, 3.0+Math.random()*3.0);
     d.angVel.set((Math.random()-0.5)*28, (Math.random()-0.5)*22, (Math.random()-0.5)*28);
   });
   rattleSound(reducedMotion?150:300);
