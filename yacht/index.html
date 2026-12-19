@@ -150,6 +150,20 @@
   .die2d .pip.on.red{background:#c81e1e}
   .die2d.kept{transform:translateY(64%); outline:4px solid #f59e0b}
   .die2d.rolling{animation:dieRoll .16s linear infinite}
+  .die2d.mixing{animation:dieMix .22s linear infinite}
+  @keyframes dieMix{0%{transform:translate(0,6px) rotate(-14deg)}33%{transform:translate(7px,-16px) rotate(12deg)}66%{transform:translate(-7px,-4px) rotate(20deg)}100%{transform:translate(0,6px) rotate(-14deg)}}
+  .bowl2d{position:absolute; left:50%; bottom:16%; width:min(58%,340px); aspect-ratio:2.15/1;
+    transform:translateX(-50%); z-index:3; pointer-events:none;
+    background:linear-gradient(180deg,#fdf6e3 0%,#e8dcc0 45%,#b49b6d 100%);
+    border-radius:0 0 999px 999px / 0 0 999px 999px;
+    box-shadow:0 18px 28px rgba(0,0,0,.45), inset 0 -18px 26px rgba(90,64,25,.35);
+    transition:transform .45s ease, opacity .45s ease}
+  .bowl2d::before{content:""; position:absolute; left:-3%; right:-3%; top:-13%; height:26%;
+    border-radius:50%; background:radial-gradient(ellipse at 50% 50%, #4a3820 0 58%, #2e4a7a 62% 78%, #fdf6e3 82% 100%);
+    box-shadow:0 3px 8px rgba(0,0,0,.35)}
+  .bowl2d::after{content:""; position:absolute; left:38%; right:38%; bottom:-7%; height:9%;
+    background:#8a6f45; border-radius:0 0 8px 8px}
+  .bowl2d.tipping{transform:translateX(-50%) translateY(-46%) rotate(38deg); opacity:0}
   @keyframes dieRoll{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-14px) rotate(9deg)}100%{transform:translateY(0) rotate(-7deg)}}
 
   .chips{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px}
@@ -171,6 +185,9 @@
     font-size:clamp(21px,5vw,27px); font-weight:900; letter-spacing:.05em;
     box-shadow:0 8px 20px rgba(194,65,12,.35)}
   .roll-btn:active:not(:disabled){transform:translateY(2px)}
+  .roll-btn.mixing{background:linear-gradient(180deg,#f59e0b,#d97706);
+    box-shadow:0 8px 24px rgba(217,119,6,.5); animation:bowlPulse .55s ease-in-out infinite alternate}
+  @keyframes bowlPulse{from{filter:brightness(1)} to{filter:brightness(1.14)}}
   .roll-btn small{display:block; font-size:13px; font-weight:800; opacity:.92; letter-spacing:.1em}
   .sub-btn{border:2px solid var(--line); background:var(--panel2); border-radius:14px;
     font-weight:800; padding:8px 14px; min-height:48px}
@@ -391,7 +408,7 @@
     .modal-btns button{min-height:46px}
   }
   @media (prefers-reduced-motion: reduce){
-    .shake,.die2d.rolling{animation:none}
+    .shake,.die2d.rolling,.die2d.mixing,.roll-btn.mixing{animation:none}
     html{scroll-behavior:auto}
   }
 </style>
@@ -469,6 +486,7 @@
       <div class="card stage-card">
         <div class="stage" id="stage">
           <div class="keep-label">KEEP（枠の外）▼</div>
+          <div class="bowl2d hidden" id="bowl2d" aria-hidden="true"></div>
           <div class="hand-banner hidden" id="handBanner"><span id="handText"></span></div>
         </div>
         <div class="chips" id="chips"></div>
@@ -633,6 +651,7 @@ var state = {
   dice:[null,null,null,null,null],
   kept:[false,false,false,false,false],
   rolling:false,
+  mixing:false,
   penalty:"テキーラ1杯",
   penaltyTarget:"last",
   mode:"standard"          // standard(12マス) | quick(役6マス)
@@ -657,7 +676,7 @@ function restore(snap){
   state.penalty=s.penalty; state.penaltyTarget=s.penaltyTarget;
   state.mode = s.mode==="quick" ? "quick" : "standard";
   setupMode = state.mode; renderModeRow();
-  state.rolling=false;
+  state.rolling=false; state.mixing=false;
   syncPenaltyInputs();
   showScreen(state.phase==="setup" ? "setup" : "game");
   placeDiceFromState();
@@ -902,6 +921,28 @@ function initThree(){
     scene.add(ring);
   });
 
+  // chawan (bowl) for the mixing stage: hidden until the first tap
+  bowlGroup = new THREE.Group();
+  var bowlPts = [[0.001,0.45],[0.7,0.48],[1.15,0.7],[1.45,1.15],[1.58,1.55],[1.67,1.58],
+                 [1.56,1.1],[1.26,0.55],[0.76,0.18],[0.56,0.08],[0.56,0.0],[0.38,0.0],
+                 [0.38,0.1],[0.001,0.12]].map(function(pt){ return new THREE.Vector2(pt[0],pt[1]); });
+  var bowlMesh = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 48),
+    new THREE.MeshStandardMaterial({color:0xf1e5cb, roughness:0.34, metalness:0.02,
+      side:THREE.DoubleSide}));
+  bowlMesh.castShadow = true; bowlMesh.receiveShadow = true;
+  bowlGroup.add(bowlMesh);
+  var bowlBand = new THREE.Mesh(new THREE.TorusGeometry(1.63,0.045,10,56),
+    new THREE.MeshStandardMaterial({color:0x2e4a7a, roughness:0.4, metalness:0.1}));
+  bowlBand.rotation.x = Math.PI/2; bowlBand.position.y = 1.5;
+  bowlGroup.add(bowlBand);
+  var bowlBand2 = new THREE.Mesh(new THREE.TorusGeometry(1.34,0.03,10,56),
+    new THREE.MeshStandardMaterial({color:0x2e4a7a, roughness:0.4, metalness:0.1}));
+  bowlBand2.rotation.x = Math.PI/2; bowlBand2.position.y = 0.86;
+  bowlGroup.add(bowlBand2);
+  bowlGroup.position.set(0,0,0.15);
+  bowlGroup.visible = false;
+  scene.add(bowlGroup);
+
   var faceMats = FACE_VALUES.map(function(v){
     return new THREE.MeshStandardMaterial({map:faceTexture(v), roughness:0.32, metalness:0.02});
   });
@@ -1042,9 +1083,98 @@ function frameLoop(ts){
   }catch(e){ /* keep loop alive */ }
 }
 var pickupState = null;
+var bowlGroup = null, bowlAnim = null, mixingState = null;
+function hideBowlAll(){
+  mixingState = null; bowlAnim = null;
+  if(bowlGroup){ bowlGroup.visible = false; bowlGroup.rotation.set(0,0,0);
+    bowlGroup.position.set(0,0,0.15); bowlGroup.scale.set(1,1,1); }
+  var b2 = $("bowl2d");
+  if(b2){ b2.classList.add("hidden"); b2.classList.remove("tipping"); }
+  if(typeof fallbackMixIv !== "undefined" && fallbackMixIv){
+    clearInterval(fallbackMixIv); fallbackMixIv = null;
+  }
+  fallbackEls.forEach(function(el){ el.classList.remove("mixing"); });
+}
+function stirDie(d, dt){
+  d.stirTimer = (d.stirTimer||0) - dt;
+  if(d.stirTimer<=0 || !d.stirAxis){
+    d.stirTimer = 0.22 + Math.random()*0.4;
+    d.stirAxis = new THREE.Vector3(Math.random()*2-1, Math.random()*2-1, Math.random()*2-1);
+    if(d.stirAxis.lengthSq()<0.05) d.stirAxis.set(1,0.4,0.2);
+    d.stirAxis.normalize();
+    d.stirSpeed = 8 + Math.random()*9;
+  }
+  var q = new THREE.Quaternion().setFromAxisAngle(d.stirAxis, d.stirSpeed*dt);
+  d.mesh.quaternion.premultiply(q);
+}
+function mixOrbitPos(d, n, t){
+  var ang = d.mixAngle + t*d.mixSpeed;
+  var rad = d.mixRadius + Math.sin(t*2.3 + n*1.7)*0.16;
+  return new THREE.Vector3(
+    Math.cos(ang)*rad,
+    1.2 + Math.abs(Math.sin(t*5.2 + n*2.1))*0.48,
+    0.15 + Math.sin(ang)*rad*0.82);
+}
 function physicsStep(dt){
   if(!three) return;
   var dice = three.dice, i, j, d;
+  // bowl appear / tip-out animation
+  if(bowlAnim && bowlGroup){
+    bowlAnim.t += dt;
+    var bk = Math.min(1, bowlAnim.t/bowlAnim.dur);
+    if(bowlAnim.mode==="in"){
+      var be = 1-Math.pow(1-bk,3);
+      bowlGroup.position.y = (1-be)*0.85;
+      var bs = 0.72 + be*0.28;
+      bowlGroup.scale.set(bs,bs,bs);
+      if(bk>=1){ bowlGroup.position.y = 0; bowlGroup.scale.set(1,1,1); bowlAnim = null; }
+    } else {
+      var oe = bk*bk;
+      bowlGroup.rotation.x = oe*1.25;
+      bowlGroup.position.y = oe*1.5;
+      bowlGroup.position.z = 0.15 - oe*1.7;
+      var os = 1 - oe*0.18;
+      bowlGroup.scale.set(os,os,os);
+      if(bk>=1){
+        bowlGroup.visible = false;
+        bowlGroup.rotation.set(0,0,0);
+        bowlGroup.position.set(0,0,0.15);
+        bowlGroup.scale.set(1,1,1);
+        bowlAnim = null;
+      }
+    }
+  }
+  // mixing stage: dice keep rattling inside the bowl until the player throws
+  if(mixingState){
+    mixingState.t += dt;
+    var mt = mixingState.t;
+    var gk = Math.min(1, mt/0.5);
+    var ge = 1-Math.pow(1-gk,3);
+    mixingState.dice.forEach(function(dd, n){
+      var target = mixOrbitPos(dd, n, mt);
+      if(gk<1){
+        dd.pos.lerpVectors(mixingState.starts[n], target, ge);
+        dd.pos.y += Math.sin(gk*Math.PI)*0.9;
+      } else {
+        dd.pos.copy(target);
+        dd.pos.x += (Math.random()-0.5)*0.03;
+        dd.pos.y += (Math.random()-0.5)*0.03;
+      }
+      stirDie(dd, dt);
+    });
+    if(bowlGroup && !bowlAnim){
+      bowlGroup.rotation.z = Math.sin(mt*7.3)*0.05;
+      bowlGroup.rotation.x = Math.cos(mt*6.1)*0.04;
+      bowlGroup.position.y = Math.abs(Math.sin(mt*9))*0.035;
+      bowlGroup.position.x = Math.sin(mt*8.2)*0.03;
+    }
+    mixingState.soundT -= dt;
+    if(mixingState.soundT<=0){
+      mixingState.soundT = 0.07 + Math.random()*0.09;
+      clickSound(0.2+Math.random()*0.3, 1400+Math.random()*1900);
+    }
+    return;
+  }
   // pickup phase: lift & shake, then launch
   if(pickupState){
     pickupState.t += dt;
@@ -1066,6 +1196,8 @@ function physicsStep(dt){
         dd.angVel.set((Math.random()-0.5)*26, (Math.random()-0.5)*20, (Math.random()-0.5)*26);
       });
       pickupState = null;
+  state.mixing = false;
+  hideBowlAll();
     }
     return;
   }
@@ -1199,19 +1331,43 @@ function checkRollFinished(){
   var busy = three.dice.some(function(d){ return d.mode==="rolling"||d.mode==="settling"; }) || pickupState;
   if(!busy && state.rolling) finishRoll();
 }
-function roll3D(){
+function startMix3D(){
   var targets = three.dice.filter(function(d,i){ return !state.kept[i]; });
-  var starts = targets.map(function(d, n){
-    return { from:d.pos.clone(),
-             to:new THREE.Vector3(-2.4 + n*(4.8/Math.max(1,targets.length-1||1)) + (Math.random()-0.5)*0.5,
-                                  1.7, -1.75 + Math.random()*0.3) };
+  targets.forEach(function(d, n){
+    d.mode = "mixing";
+    d.mixAngle = (n/Math.max(1,targets.length))*Math.PI*2 + Math.random()*0.8;
+    d.mixSpeed = (3.4 + Math.random()*2.6) * (Math.random()<0.5?-1:1);
+    d.mixRadius = targets.length===1 ? 0.18 : 0.5 + Math.random()*0.4;
+    d.stirTimer = 0;
   });
-  if(targets.length===1) starts[0].to.x = (Math.random()-0.5)*2;
-  targets.forEach(function(d){ d.mode="pickup"; });
-  pickupState = {t:0, dur:reducedMotion?0.18:0.34, dice:targets, starts:starts};
-  rattleSound(reducedMotion?150:330);
+  mixingState = {t:0, dice:targets, soundT:0,
+    starts:targets.map(function(d){ return d.pos.clone(); })};
+  if(bowlGroup){
+    bowlGroup.visible = true;
+    bowlGroup.rotation.set(0,0,0);
+    bowlGroup.position.set(0,0.85,0.15);
+    bowlAnim = {t:0, dur:reducedMotion?0.15:0.38, mode:"in"};
+  }
+  rattleSound(reducedMotion?150:420);
+}
+function throw3D(){
+  var targets = mixingState ? mixingState.dice
+    : three.dice.filter(function(d,i){ return !state.kept[i]; });
+  mixingState = null;
+  if(bowlGroup){
+    bowlGroup.rotation.set(0,0,0);
+    bowlGroup.position.set(0,0,0.15);
+    bowlAnim = {t:0, dur:reducedMotion?0.2:0.55, mode:"out"};
+  }
+  targets.forEach(function(d){
+    d.mode = "rolling"; d.rollTime = 0; d.stillTime = 0;
+    d.vel.set((Math.random()-0.5)*5.2, 2.8+Math.random()*2.0, 3.2+Math.random()*3.0);
+    d.angVel.set((Math.random()-0.5)*28, (Math.random()-0.5)*22, (Math.random()-0.5)*28);
+  });
+  rattleSound(reducedMotion?150:300);
 }
 function placeDiceFromState(){
+  hideBowlAll();
   if(!use3D) { renderFallbackDice(); return; }
   var keepSlot = 0;
   three.dice.forEach(function(d,i){
@@ -1274,7 +1430,30 @@ function renderFallbackDice(){
   });
 }
 var fallbackTimers = null;
+var fallbackMixIv = null;
+function startMixFallback(){
+  var b2 = $("bowl2d");
+  b2.classList.remove("hidden","tipping");
+  var targets = [];
+  state.dice.forEach(function(v,i){ if(!state.kept[i]) targets.push(i); });
+  targets.forEach(function(i){
+    fallbackEls[i].classList.add("mixing");
+    fallbackEls[i].style.animationDelay = (Math.random()*0.2)+"s";
+  });
+  rattleSound(420);
+  fallbackMixIv = setInterval(function(){
+    targets.forEach(function(i){
+      fallbackEls[i].innerHTML = pipsHTML(1+Math.floor(Math.random()*6));
+    });
+    clickSound(0.2+Math.random()*0.25, 1500+Math.random()*1800);
+  }, 110);
+}
 function rollFallback(){
+  if(fallbackMixIv){ clearInterval(fallbackMixIv); fallbackMixIv = null; }
+  fallbackEls.forEach(function(el){ el.classList.remove("mixing"); });
+  var b2 = $("bowl2d");
+  b2.classList.add("tipping");
+  setTimeout(function(){ b2.classList.add("hidden"); b2.classList.remove("tipping"); }, 470);
   var targets = [];
   state.dice.forEach(function(v,i){ if(!state.kept[i]) targets.push(i); });
   rattleSound(650);
@@ -1313,7 +1492,7 @@ function showScreen(which){
 }
 function renderChips(){
   var wrap = $("chips"); wrap.innerHTML = "";
-  var canKeep = state.phase==="playing" && !state.rolling &&
+  var canKeep = state.phase==="playing" && !state.rolling && !state.mixing &&
                 state.rollsUsed>0 && state.rollsUsed<3;
   state.dice.forEach(function(v,i){
     var b = document.createElement("button");
@@ -1321,8 +1500,9 @@ function renderChips(){
     b.className = "chip" + (state.kept[i]?" kept":"");
     b.disabled = !canKeep;
     b.setAttribute("aria-label", "サイコロ"+(i+1)+(v?(" "+v):"")+(state.kept[i]?" キープ中":""));
-    b.innerHTML = '<span class="face">'+pipsHTML(v)+'</span>'+
-      '<span class="val">'+(v||"?")+'</span>'+
+    var shown = (state.mixing && !state.kept[i]) ? null : v;
+    b.innerHTML = '<span class="face">'+pipsHTML(shown)+'</span>'+
+      '<span class="val">'+(shown||"?")+'</span>'+
       '<span class="keep-tag">'+(state.kept[i]?"KEEP中":"キープ")+'</span>';
     b.addEventListener("click", function(){ toggleKeep(i); });
     wrap.appendChild(b);
@@ -1336,7 +1516,7 @@ function renderTable(){
   var hasRolled = state.rollsUsed>0 && state.dice.every(function(v){return v!=null;});
   var previews = {};
   var bestPreview = -1;
-  if(state.phase==="playing" && hasRolled && !state.rolling){
+  if(state.phase==="playing" && hasRolled && !state.rolling && !state.mixing){
     activeCats().forEach(function(c){
       if(state.players[state.current].scores[c.id]==null){
         previews[c.id] = scoreFor(c.id, state.dice);
@@ -1426,8 +1606,11 @@ function renderTurn(){
   // roll button
   var btn = $("rollBtn");
   var allKept = state.kept.every(Boolean);
+  btn.classList.toggle("mixing", state.phase==="playing" && state.mixing);
   if(state.phase!=="playing"){
     btn.disabled = true; btn.innerHTML = "ゲーム終了";
+  } else if(state.mixing){
+    btn.disabled = false; btn.innerHTML = "投入！<small>混ぜ中…タップでボードへ</small>";
   } else if(state.rolling){
     btn.disabled = true; btn.innerHTML = "転がってる…";
   } else if(state.rollsUsed>=3){
@@ -1437,13 +1620,14 @@ function renderTurn(){
   } else {
     btn.disabled = false;
     var n = state.rollsUsed+1;
-    btn.innerHTML = n+"投目を振る<small>残り"+left+"回</small>";
+    btn.innerHTML = "🎲 茶碗で混ぜる<small>"+n+"投目・残り"+left+"回</small>";
   }
   // hint
   var hint = $("hint");
   if(state.phase==="playing"){
-    if(state.rolling) hint.textContent = "出目を見守れ…";
-    else if(state.rollsUsed===0) hint.innerHTML = "<b>"+esc(p.name)+"</b> の番。「1投目を振る」を押してスタート。";
+    if(state.mixing) hint.innerHTML = "茶碗の中でガラガラ混ぜ中。好きなタイミングで<b>「投入！」</b>をタップ。";
+    else if(state.rolling) hint.textContent = "出目を見守れ…";
+    else if(state.rollsUsed===0) hint.innerHTML = "<b>"+esc(p.name)+"</b> の番。「茶碗で混ぜる」を押して、好きなタイミングで投入。";
     else if(state.rollsUsed<3) hint.innerHTML = "残したいサイコロをタップで<b>キープ</b>（枠の外の手前に出る）。そのまま役を確定してもOK。";
     else hint.innerHTML = "3投終了。スコア表の<b>光っているマス</b>をタップして点数を確定。";
   } else hint.textContent = "";
@@ -1513,7 +1697,7 @@ $("modalOk").addEventListener("click", function(){
 
 /* ================= game flow ================= */
 function toggleKeep(i){
-  if(state.phase!=="playing" || state.rolling) return;
+  if(state.phase!=="playing" || state.rolling || state.mixing) return;
   if(state.rollsUsed===0 || state.rollsUsed>=3) return;
   if(state.dice[i]==null) return;
   ensureAudio();
@@ -1534,13 +1718,23 @@ function toggleKeep(i){
   renderChips(); renderTurn();
 }
 function rollDice(){
-  if(state.phase!=="playing" || state.rolling || state.rollsUsed>=3) return;
-  if(state.rollsUsed>0 && state.kept.every(Boolean)) return;
+  if(state.phase!=="playing" || state.rolling) return;
   ensureAudio(); requestWake();
-  state.rolling = true;
-  state.rollsUsed++;
+  if(state.mixing){
+    // 2回目のタップ: 茶碗からボードへ投入
+    state.mixing = false;
+    state.rolling = true;
+    state.rollsUsed++;
+    renderAll();
+    if(use3D) throw3D(); else rollFallback();
+    return;
+  }
+  if(state.rollsUsed>=3) return;
+  if(state.rollsUsed>0 && state.kept.every(Boolean)) return;
+  // 1回目のタップ: 茶碗で混ぜ始める（投入するまで混ぜ続ける）
+  state.mixing = true;
   renderAll();
-  if(use3D) roll3D(); else rollFallback();
+  if(use3D) startMix3D(); else startMixFallback();
 }
 function finishRoll(){
   state.rolling = false;
@@ -1567,7 +1761,7 @@ function finishRoll(){
   renderAll();
 }
 function confirmScore(catId){
-  if(state.phase!=="playing" || state.rolling || state.rollsUsed===0) return;
+  if(state.phase!=="playing" || state.rolling || state.mixing || state.rollsUsed===0) return;
   var p = state.players[state.current];
   if(p.scores[catId]!=null) return;
   var cat = CATS.filter(function(c){return c.id===catId;})[0];
@@ -1696,6 +1890,7 @@ $("resultSetup").addEventListener("click", function(){
   backToSetup();
 });
 function restartSameMembers(){
+  cancelInFlightRoll();
   clearUndo();
   state.players.forEach(function(p){ p.scores = emptyScores(); });
   state.current = 0; state.rollsUsed = 0;
@@ -1709,6 +1904,7 @@ function restartSameMembers(){
   toast("新しいゲーム開始（"+(state.mode==="quick"?"クイック6マス":"標準12マス")+"）。"+state.players[0].name+" から", 2000);
 }
 function backToSetup(){
+  cancelInFlightRoll();
   clearUndo();
   setupMode = state.mode; renderModeRow();
   state.phase = "setup"; state.rolling = false;
@@ -1872,7 +2068,7 @@ function renderSlots(){
     div.appendChild(info);
     var saveBtn = document.createElement("button");
     saveBtn.type="button"; saveBtn.textContent="保存";
-    saveBtn.disabled = state.phase==="setup" || state.rolling;
+    saveBtn.disabled = state.phase==="setup" || state.rolling || state.mixing;
     saveBtn.addEventListener("click", function(){
       var doSave = function(){
         var now = new Date();
@@ -1890,7 +2086,7 @@ function renderSlots(){
     div.appendChild(saveBtn);
     var loadBtn = document.createElement("button");
     loadBtn.type="button"; loadBtn.textContent="読込";
-    loadBtn.disabled = !slot || state.rolling;
+    loadBtn.disabled = !slot || state.rolling || state.mixing;
     loadBtn.addEventListener("click", function(){
       var doLoad = function(){
         clearUndo();
