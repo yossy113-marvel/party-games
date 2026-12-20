@@ -156,6 +156,7 @@ body.soul #missionBanner{background:rgba(18,19,21,.92);border-color:#6d7278}
     <button class="modeBtn" id="pickControl">📱 操作モード<small>スマホ用（スタック・ミッション操作）</small></button>
   </div>
   <p id="modeConn" style="font-size:14px"></p>
+  <p style="font-size:13px;max-width:520px;line-height:1.7">2台で使う時は、まずスマホで操作モードを開き、下部の「表示用URLをコピー」からモニター側へ渡してください。両方の端末でこのページを直接開くと、別々の部屋になって同期しません。</p>
 </div>
 
 <!-- display -->
@@ -163,6 +164,7 @@ body.soul #missionBanner{background:rgba(18,19,21,.92);border-color:#6d7278}
   <div class="topbar">
     <span class="chipBtn" id="dispConn"><span class="connDot"></span>接続中…</span>
     <div class="spacer"></div>
+    <button class="chipBtn" id="toControlBtn">📱 操作モードへ</button>
     <button class="chipBtn" id="soundBtn">🔇 音を有効化（タップ）</button>
     <button class="chipBtn" id="fsBtn">⛶ 全画面</button>
   </div>
@@ -355,12 +357,17 @@ let state=defaultState();
 let mode=null; // display | control
 const myId=Math.random().toString(36).slice(2,10);
 
-/* room from hash */
+/* room from hash; remembered on this device so a home-screen (PWA)
+   launch, whose start_url has no #room=, rejoins the same room */
 function getRoom(){
  const m=location.hash.match(/room=([A-Za-z0-9_-]+)/);
- if(m)return m[1];
- const r=Array.from(crypto.getRandomValues(new Uint8Array(18))).map(b=>"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[b%62]).join("");
- history.replaceState(null,"",location.pathname+location.search+"#room="+r);
+ let r=m?m[1]:null;
+ if(!r){try{r=localStorage.getItem("raid-battle-room");}catch(e){}}
+ if(!r||!/^[A-Za-z0-9_-]{8,64}$/.test(r)){
+   r=Array.from(crypto.getRandomValues(new Uint8Array(18))).map(b=>"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[b%62]).join("");
+ }
+ try{localStorage.setItem("raid-battle-room",r);}catch(e){}
+ if(!m)history.replaceState(null,"",location.pathname+location.search+"#room="+r);
  return r;
 }
 const room=getRoom();
@@ -368,7 +375,7 @@ const topic="raid-battle-board/"+room+"/state";
 function modeUrl(m){return location.origin+location.pathname+"?mode="+m+"#room="+room;}
 
 /* ================= MQTT sync ================= */
-let client=null,connected=false,gotState=false,lastMsgAt=0,connectTimer=null;
+let client=null,connected=false,gotState=false,lastMsgAt=0,connectTimer=null,dirty=false;
 function setConn(ok,label){
  connected=ok;
  document.querySelectorAll("#dispConn,#ctrlConn").forEach(el=>{
@@ -393,7 +400,11 @@ function connectMqtt(){
    setConn(true,"同期中");
    client.subscribe(topic,{qos:1});
    clearTimeout(connectTimer);
-   connectTimer=setTimeout(()=>{ if(!gotState){ publish(); } },1500);
+   /* changes made while offline go out as soon as we are back */
+   if(dirty){publish();}
+   /* only the control side may seed a fresh room with the default state;
+      a display that reloads mid-game must never overwrite the board */
+   connectTimer=setTimeout(()=>{ if(!gotState&&mode==="control"){ publish(); } },2500);
  });
  client.on("message",(t,payload)=>{
    try{
@@ -414,6 +425,9 @@ function publish(){
  state.ver=Date.now();state.origin=myId;
  if(client&&connected){
    client.publish(topic,JSON.stringify(state),{qos:1,retain:true});
+   dirty=false;
+ }else{
+   dirty=true;
  }
 }
 function commit(mutator,undoable){
@@ -672,6 +686,7 @@ function bindControl(){
  $("copyDisplayUrl").addEventListener("click",()=>copyText(modeUrl("display"),"表示用URL"));
  $("copyControlUrl").addEventListener("click",()=>copyText(modeUrl("control"),"操作用URL"));
  $("toDisplayBtn").addEventListener("click",()=>setMode("display"));
+ $("toControlBtn").addEventListener("click",()=>setMode("control"));
  $("applySettings").addEventListener("click",()=>{
    commit(st=>{
      st.name=$("setName").value.trim()||"ボス";
@@ -724,12 +739,17 @@ async function requestWake(){
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&mode==="display")requestWake(); });
 function setMode(m){
  mode=m;
+ try{localStorage.setItem("raid-battle-mode",m);}catch(e){}
  $("modeSelect").classList.add("hidden");
  $("displayView").classList.toggle("hidden",m!=="display");
  $("controlView").classList.toggle("hidden",m!=="control");
  history.replaceState(null,"",location.pathname+"?mode="+m+"#room="+room);
  if(m==="display"){requestWake();animVal=null;renderDisplay();}
- else{renderControl();buildMissionEditor();}
+ else{
+   renderControl();buildMissionEditor();
+   /* seed a fresh room if nobody has published state yet */
+   if(connected&&!gotState&&!dirty)setTimeout(()=>{if(!gotState&&mode==="control")publish();},2500);
+ }
  updateWarn();
 }
 function onStateChanged(oldStack){
@@ -780,7 +800,11 @@ makeEmbers();
 bindControl();
 connectMqtt();
 const qMode=new URLSearchParams(location.search).get("mode");
-if(qMode==="display"||qMode==="control")setMode(qMode);
+let storedMode=null;
+try{storedMode=localStorage.getItem("raid-battle-mode");}catch(e){}
+const initMode=(qMode==="display"||qMode==="control")?qMode
+  :((storedMode==="display"||storedMode==="control")&&!location.hash.includes("room=")?storedMode:null);
+if(initMode)setMode(initMode);
 /* periodic refresh for mission phase transitions */
 setInterval(()=>{
  if(mode==="display")renderMissionDisplay();
