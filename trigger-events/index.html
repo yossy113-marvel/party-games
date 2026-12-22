@@ -27,6 +27,11 @@ h1{font-size:30px;font-weight:900;margin-top:8px;letter-spacing:.08em}
 .pill{display:inline-block;margin-top:8px;background:#d92323;color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:999px}
 .chev{font-size:26px;color:var(--accent);font-weight:700}
 .empty{text-align:center;color:#b8c4d4;padding:44px 12px;line-height:1.8}
+.dayhead{display:flex;align-items:center;gap:10px;margin:20px 0 12px;font-size:17px;font-weight:900}
+.dayhead:first-child{margin-top:2px}
+.dayhead .line{flex:1;height:2px;background:linear-gradient(90deg,#d8b56a,transparent);border-radius:2px}
+.dayhead .tag{font-size:11px;font-weight:800;color:#07111f;background:linear-gradient(135deg,#f3d99b,#c9a24e);padding:3px 10px;border-radius:999px}
+.card.weekend{border-color:rgba(216,181,106,.75);border-width:1.5px;box-shadow:0 0 18px -6px rgba(216,181,106,.55)}
 footer{text-align:center;margin-top:30px;color:#94a3b8;font-size:13px;line-height:1.9}
 .btn{display:block;margin:14px auto 0;max-width:320px;padding:13px;border-radius:14px;border:1.5px solid rgba(103,232,249,.6);color:#67e8f9;text-decoration:none;font-weight:800;font-size:15px}
 .btn.tel{border-color:var(--accent);color:#fff;background:rgba(255,255,255,.05)}
@@ -42,6 +47,7 @@ footer{text-align:center;margin-top:30px;color:#94a3b8;font-size:13px;line-heigh
 <div class="tabs">
 <button class="tab on" id="tab0" onclick="show(0)">今日</button>
 <button class="tab" id="tab1" onclick="show(1)">明日</button>
+<button class="tab" id="tab2" onclick="showWeekend()">今週末</button>
 </div>
 <div id="list"></div>
 <footer>
@@ -97,9 +103,53 @@ function jstToday(){
   const d=new Date(s); d.setHours(0,0,0,0); return d;
 }
 function fmt(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+// 日本の祝日（2026〜2027年。年末に翌年分を追加する）
+const HOLIDAYS=new Set([
+"2026-01-01","2026-01-12","2026-02-11","2026-02-23","2026-03-20","2026-04-29",
+"2026-05-03","2026-05-04","2026-05-05","2026-05-06","2026-07-20","2026-08-11",
+"2026-09-21","2026-09-22","2026-09-23","2026-10-12","2026-11-03","2026-11-23",
+"2027-01-01","2027-01-11","2027-02-11","2027-02-23","2027-03-21","2027-03-22",
+"2027-04-29","2027-05-03","2027-05-04","2027-05-05","2027-07-19","2027-08-11",
+"2027-09-20","2027-09-23","2027-10-11","2027-11-03","2027-11-23"
+]);
+function isWeekendOrHoliday(d){
+  return d.getDay()===0||d.getDay()===6||HOLIDAYS.has(fmt(d));
+}
+function cardHTML(e,weekend){
+  return '<a class="card'+(e.jopt?' gold':'')+(weekend?' weekend':'')+'" href="'+e.url+'"><div class="body">'+
+    '<div class="time">'+e.time+'</div><div class="name">'+e.name+'</div>'+
+    (e.daily?'<span class="pill">先着3名様は550円で飲み放題！🍻</span>':'')+
+    '</div><div class="chev">›</div></a>';
+}
+function setTabs(active){
+  [0,1,2].forEach(i=>document.getElementById("tab"+i).classList.toggle("on",i===active));
+}
+function showWeekend(){
+  setTabs(2);
+  document.documentElement.style.setProperty("--accent","#d8b56a");
+  // 今日から7日以内の土曜・日曜・祝日を日付ごとに表示
+  const days=[];
+  for(let i=0;i<7;i++){
+    const d=jstToday(); d.setDate(d.getDate()+i);
+    if(isWeekendOrHoliday(d)) days.push(d);
+  }
+  const first=days[0],last=days[days.length-1];
+  document.getElementById("date").textContent=
+    (first.getMonth()+1)+"月"+first.getDate()+"日（"+WD[first.getDay()]+"）〜"+
+    (last.getMonth()+1)+"月"+last.getDate()+"日（"+WD[last.getDay()]+"）";
+  document.getElementById("badge").textContent="土日祝・金枠";
+  const list=document.getElementById("list");
+  const sections=days.map(d=>{
+    const items=EVENTS.filter(e=>e.date===fmt(d));
+    const tag=HOLIDAYS.has(fmt(d))&&d.getDay()!==0&&d.getDay()!==6?"祝日":(d.getDay()===6?"土曜":"日曜");
+    const head='<div class="dayhead"><span>'+(d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）"+'</span><span class="tag">'+tag+'</span><span class="line"></span></div>';
+    if(!items.length) return head+'<div class="empty" style="padding:18px 12px">この日のイベントはまだ掲載されていません。</div>';
+    return head+items.map(e=>cardHTML(e,true)).join("");
+  });
+  list.innerHTML=sections.join("");
+}
 function show(offset){
-  document.getElementById("tab0").classList.toggle("on",offset===0);
-  document.getElementById("tab1").classList.toggle("on",offset===1);
+  setTabs(offset);
   const d=jstToday(); d.setDate(d.getDate()+offset);
   const theme=THEMES[d.getDay()];
   document.documentElement.style.setProperty("--accent",theme.color);
@@ -111,12 +161,7 @@ function show(offset){
     list.innerHTML='<div class="empty">この日のイベントはまだ掲載されていません。<br>お気軽にお電話でお問い合わせください。</div>';
     return;
   }
-  list.innerHTML=items.map(e=>
-    '<a class="card'+(e.jopt?' gold':'')+'" href="'+e.url+'"><div class="body">'+
-    '<div class="time">'+e.time+'</div><div class="name">'+e.name+'</div>'+
-    (e.daily?'<span class="pill">先着3名様は550円で飲み放題！🍻</span>':'')+
-    '</div><div class="chev">›</div></a>'
-  ).join("");
+  list.innerHTML=items.map(e=>cardHTML(e,false)).join("");
 }
 show(0);
 </script>
