@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>中野TRIGGER 本日のイベント</title>
+<meta name="description" content="中野TRIGGERの本日のイベント一覧。各イベントの詳細はpokerfansへ。">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#07111f;color:#fff;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:0 16px 40px}
+header{text-align:center;padding:36px 0 18px;border-bottom:2px solid var(--accent,#facc15);box-shadow:0 12px 24px -18px var(--accent,#facc15)}
+.shop{font-size:15px;letter-spacing:.35em;color:#67e8f9;font-weight:700}
+h1{font-size:30px;font-weight:900;margin-top:8px;letter-spacing:.08em}
+.datebar{display:flex;align-items:center;justify-content:space-between;margin:22px 0 14px}
+.date{font-size:21px;font-weight:800}
+.badge{font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;border:1.5px solid var(--accent);color:var(--accent)}
+.tabs{display:flex;background:rgba(255,255,255,.06);border-radius:14px;padding:4px;margin-bottom:18px}
+.tab{flex:1;text-align:center;padding:11px 0;border-radius:11px;font-weight:800;font-size:15px;color:#94a3b8;cursor:pointer;border:none;background:none}
+.tab.on{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.card{display:flex;align-items:center;gap:12px;background:rgba(13,22,38,.92);border:1px solid rgba(34,211,238,.28);border-left:4px solid var(--accent);border-radius:16px;padding:16px;margin-bottom:12px;text-decoration:none;color:#fff;min-height:76px}
+.card:active{transform:scale(.99);background:rgba(30,45,70,.95)}
+.card.gold{border-color:#d8b56a;border-left-color:#d8b56a;border-width:1.5px}
+.card .body{flex:1;min-width:0}
+.time{color:#67e8f9;font-weight:700;font-size:15px;margin-bottom:4px}
+.name{font-size:18px;font-weight:800;line-height:1.35}
+.pill{display:inline-block;margin-top:8px;background:#d92323;color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:999px}
+.chev{font-size:26px;color:var(--accent);font-weight:700}
+.empty{text-align:center;color:#b8c4d4;padding:44px 12px;line-height:1.8}
+footer{text-align:center;margin-top:30px;color:#94a3b8;font-size:13px;line-height:1.9}
+.btn{display:block;margin:14px auto 0;max-width:320px;padding:13px;border-radius:14px;border:1.5px solid rgba(103,232,249,.6);color:#67e8f9;text-decoration:none;font-weight:800;font-size:15px}
+.btn.tel{border-color:var(--accent);color:#fff;background:rgba(255,255,255,.05)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="shop">NAKANO TRIGGER</div>
+<h1>本日のイベント</h1>
+</header>
+<div class="datebar"><div class="date" id="date"></div><div class="badge" id="badge"></div></div>
+<div class="tabs">
+<button class="tab on" id="tab0" onclick="show(0)">今日</button>
+<button class="tab" id="tab1" onclick="show(1)">明日</button>
+</div>
+<div id="list"></div>
+<footer>
+中野駅南口 徒歩2分<br>平日17時〜 / 土日祝13時〜
+<a class="btn" href="https://x.com/TRIGGER_ML">X @TRIGGER_ML</a>
+<a class="btn tel" href="tel:0343636567">📞 03-4363-6567 に電話する</a>
+<div style="margin-top:18px;font-size:11px">© NAKANO TRIGGER</div>
+</footer>
+</div>
+<script>
+// ===== イベントデータ（更新はここを書き換える） =====
+// date: YYYY-MM-DD / time: 表示用時間帯 / name: イベント名 / url: pokerfansリンク
+// daily: 平日デイリー（飲み放題ピル表示） / jopt: JOPT（金縁）
+const EVENTS = [
+{"date":"2026-12-22","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538400"},
+{"date":"2026-12-22","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538362","daily":true},
+{"date":"2026-12-23","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538401"},
+{"date":"2026-12-23","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538364","daily":true},
+{"date":"2026-12-23","time":"18:00〜21:00","name":"JOPT6権利 【🔥1卓限定🔥】6MAX","url":"https://pokerfans.jp/events/2573414","jopt":true},
+{"date":"2026-12-24","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538402"},
+{"date":"2026-12-24","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538366","daily":true},
+{"date":"2026-12-25","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538403"},
+{"date":"2026-12-25","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538368","daily":true},
+{"date":"2026-12-26","time":"13:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538416"},
+{"date":"2026-12-26","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538370"},
+{"date":"2026-12-27","time":"13:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2538417"},
+{"date":"2026-12-27","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2538371"},
+{"date":"2027-01-04","time":"13:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2572615"},
+{"date":"2027-01-05","time":"13:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2572616"},
+{"date":"2027-01-06","time":"13:00〜16:45","name":"☀飲み放題付き昼得ポーカー☀","url":"https://pokerfans.jp/events/2572637"},
+{"date":"2027-01-06","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2572620"},
+{"date":"2027-01-06","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2572618","daily":true},
+{"date":"2027-01-07","time":"13:00〜16:45","name":"☀飲み放題付き昼得ポーカー☀","url":"https://pokerfans.jp/events/2572638"},
+{"date":"2027-01-07","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2572623"},
+{"date":"2027-01-07","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2572625","daily":true},
+{"date":"2027-01-08","time":"13:00〜16:45","name":"☀飲み放題付き昼得ポーカー☀","url":"https://pokerfans.jp/events/2572639"},
+{"date":"2027-01-08","time":"17:00〜23:20","name":"ボムポット有💣リングゲーム","url":"https://pokerfans.jp/events/2572627"},
+{"date":"2027-01-08","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2572626","daily":true}
+];
+// ===== ここまで =====
+const THEMES=[
+{color:"#ef4444",label:"日曜・金枠+赤"},
+{color:"#8b5cf6",label:"月曜・バイオレット"},
+{color:"#facc15",label:"火曜・黄色"},
+{color:"#38bdf8",label:"水曜・水色"},
+{color:"#a3e635",label:"木曜・黄緑"},
+{color:"#ec4899",label:"金曜・マゼンタ"},
+{color:"#3b82f6",label:"土曜・金枠+青"}
+];
+const WD=["日","月","火","水","木","金","土"];
+function jstToday(){
+  const s=new Date().toLocaleString("en-US",{timeZone:"Asia/Tokyo"});
+  const d=new Date(s); d.setHours(0,0,0,0); return d;
+}
+function fmt(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function show(offset){
+  document.getElementById("tab0").classList.toggle("on",offset===0);
+  document.getElementById("tab1").classList.toggle("on",offset===1);
+  const d=jstToday(); d.setDate(d.getDate()+offset);
+  const theme=THEMES[d.getDay()];
+  document.documentElement.style.setProperty("--accent",theme.color);
+  document.getElementById("date").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）";
+  document.getElementById("badge").textContent=theme.label;
+  const items=EVENTS.filter(e=>e.date===fmt(d));
+  const list=document.getElementById("list");
+  if(!items.length){
+    list.innerHTML='<div class="empty">この日のイベントはまだ掲載されていません。<br>お気軽にお電話でお問い合わせください。</div>';
+    return;
+  }
+  list.innerHTML=items.map(e=>
+    '<a class="card'+(e.jopt?' gold':'')+'" href="'+e.url+'"><div class="body">'+
+    '<div class="time">'+e.time+'</div><div class="name">'+e.name+'</div>'+
+    (e.daily?'<span class="pill">先着3名様は550円で飲み放題！🍻</span>':'')+
+    '</div><div class="chev">›</div></a>'
+  ).join("");
+}
+show(0);
+</script>
+</body>
+</html>
