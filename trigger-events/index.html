@@ -91,13 +91,13 @@ const EVENTS = [
 ];
 // ===== ここまで =====
 const THEMES=[
-{color:"#ef4444",label:"日曜・金枠+赤"},
-{color:"#8b5cf6",label:"月曜・バイオレット"},
-{color:"#facc15",label:"火曜・黄色"},
-{color:"#38bdf8",label:"水曜・水色"},
-{color:"#a3e635",label:"木曜・黄緑"},
-{color:"#ec4899",label:"金曜・マゼンタ"},
-{color:"#3b82f6",label:"土曜・金枠+青"}
+{color:"#ef4444",label:"日曜"},
+{color:"#8b5cf6",label:"月曜"},
+{color:"#facc15",label:"火曜"},
+{color:"#38bdf8",label:"水曜"},
+{color:"#a3e635",label:"木曜"},
+{color:"#ec4899",label:"金曜"},
+{color:"#3b82f6",label:"土曜"}
 ];
 const WD=["日","月","火","水","木","金","土"];
 function jstToday(){
@@ -139,7 +139,7 @@ function showWeekend(){
   document.getElementById("date").textContent=
     (first.getMonth()+1)+"月"+first.getDate()+"日（"+WD[first.getDay()]+"）〜"+
     (last.getMonth()+1)+"月"+last.getDate()+"日（"+WD[last.getDay()]+"）";
-  document.getElementById("badge").textContent="土日祝・金枠";
+  document.getElementById("badge").textContent="土日祝";
   const list=document.getElementById("list");
   const sections=days.map(d=>{
     const items=EVENTS.filter(e=>e.date===fmt(d));
