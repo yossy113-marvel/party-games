@@ -37,6 +37,15 @@ h1{font-size:30px;font-weight:900;margin-top:8px;letter-spacing:.08em}
 footer{text-align:center;margin-top:30px;color:#94a3b8;font-size:13px;line-height:1.9}
 .btn{display:block;margin:14px auto 0;max-width:320px;padding:13px;border-radius:14px;border:1.5px solid rgba(103,232,249,.6);color:#67e8f9;text-decoration:none;font-weight:800;font-size:15px}
 .btn.tel{border-color:var(--accent);color:#fff;background:rgba(255,255,255,.05)}
+.casthead{display:flex;align-items:center;gap:10px;margin:24px 0 12px;font-size:17px;font-weight:900}
+.casthead .line{flex:1;height:2px;background:linear-gradient(90deg,var(--accent),transparent);border-radius:2px}
+.castgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cast{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;min-height:52px}
+.cast .ctime{color:#67e8f9;font-weight:800;font-size:14px;white-space:nowrap}
+.cast .cname{font-weight:800;font-size:16px;flex:1;min-width:0}
+.cast a.xlink{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#000;border:1px solid rgba(255,255,255,.35);flex:none}
+.cast a.xlink svg{width:14px;height:14px;fill:#fff}
+.cast a.xlink:active{transform:scale(.94)}
 </style>
 </head>
 <body>
@@ -90,6 +99,12 @@ const EVENTS = [
 {"date":"2027-01-08","time":"18:00〜21:30","name":"🔰JGFREE推薦デイリートナメ🔰","url":"https://pokerfans.jp/events/2572626","daily":true}
 ];
 // ===== ここまで =====
+// ===== 出勤キャストデータ（更新はここを書き換える） =====
+// CAST_X: 名前→X ID（空欄=未登録。IDを入れるとXアイコン＋リンクが出る）
+// SHIFTS: 日付→[出勤時間, 名前]（表示時刻はオープン時刻丸め済み）
+const CAST_X={"まさきち": "masakichi_TR", "まこ": "mako_TR", "sou": "s24538726", "かずほ": "yO3ghfQ7dXARd7T", "きくちゃん": "", "びび": "", "ちい": "chii_trigger", "asuka": "", "NANA": "", "はてな": ""};
+const SHIFTS={"2026-12-23": [["17:00", "まさきち"], ["17:00", "まこ"], ["18:00", "かずほ"], ["18:00", "sou"], ["19:00", "ちい"]], "2026-12-24": [["17:00", "きくちゃん"], ["17:00", "まこ"], ["18:00", "まさきち"], ["19:00", "かずほ"]], "2026-12-25": [["17:00", "かずほ"], ["17:00", "まさきち"], ["18:00", "まこ"], ["19:00", "sou"]], "2026-12-26": [["13:00", "きくちゃん"], ["13:00", "まさきち"], ["15:00", "まこ"], ["15:00", "かずほ"]], "2026-12-27": [["13:00", "まさきち"], ["13:00", "まこ"], ["15:00", "かずほ"], ["18:00", "sou"]], "2027-01-04": [["13:00", "きくちゃん"], ["13:00", "sou"], ["19:00", "ちい"]], "2027-01-05": [["13:00", "きくちゃん"], ["13:00", "sou"], ["19:00", "びび"]], "2027-01-06": [["13:00", "きくちゃん"], ["13:00", "まさきち"], ["18:00", "かずほ"], ["18:00", "sou"], ["19:00", "びび"]], "2027-01-07": [["13:00", "まさきち"], ["16:30", "かずほ"], ["18:00", "sou"], ["19:00", "ちい"]], "2027-01-08": [["13:00", "まさきち"], ["16:30", "きくちゃん"], ["18:00", "かずほ"], ["18:00", "sou"]], "2027-01-09": [["13:00", "まこ"], ["13:00", "まさきち"], ["13:00", "かずほ"], ["15:00", "sou"], ["16:00", "びび"]], "2027-01-10": [["13:00", "まこ"], ["13:00", "まさきち"], ["13:00", "かずほ"], ["15:00", "asuka"], ["16:00", "sou"]], "2027-01-11": [["13:00", "まこ"], ["13:00", "まさきち"], ["13:00", "かずほ"], ["15:00", "asuka"], ["16:00", "sou"]], "2027-01-12": [["13:00", "きくちゃん"], ["13:00", "まこ"], ["18:00", "まさきち"], ["18:00", "sou"]], "2027-01-13": [["13:00", "きくちゃん"], ["13:00", "まこ"], ["17:00", "かずほ"], ["18:00", "sou"], ["19:00", "ちい"]], "2027-01-14": [["13:00", "まさきち"], ["16:00", "きくちゃん"], ["18:00", "まこ"], ["18:00", "かずほ"]], "2027-01-15": [["13:00", "まこ"], ["16:30", "まさきち"], ["17:00", "きくちゃん"], ["18:00", "かずほ"], ["19:00", "ちい"]]};
+// ===== ここまで =====
 const THEMES=[
 {color:"#ef4444",label:"日曜"},
 {color:"#8b5cf6",label:"月曜"},
@@ -123,6 +138,17 @@ function cardHTML(e,weekend){
     (e.daily?'<span class="pill">先着3名様は550円で飲み放題！🍻</span>':'')+
     '</div><div class="chev">›</div></a>';
 }
+const X_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
+function castHTML(dateStr){
+  const rows=SHIFTS[dateStr];
+  if(!rows||!rows.length) return "";
+  const chips=rows.map(r=>{
+    const id=CAST_X[r[1]]||"";
+    const link=id?'<a class="xlink" href="https://x.com/'+id+'" aria-label="'+r[1]+'のX">'+X_ICON+'</a>':'';
+    return '<div class="cast"><span class="ctime">'+r[0]+'〜</span><span class="cname">'+r[1]+'</span>'+link+'</div>';
+  }).join("");
+  return '<div class="casthead"><span>出勤キャスト</span><span class="line"></span></div><div class="castgrid">'+chips+'</div>';
+}
 function setTabs(active){
   [0,1,2].forEach(i=>document.getElementById("tab"+i).classList.toggle("on",i===active));
 }
@@ -145,8 +171,8 @@ function showWeekend(){
     const items=EVENTS.filter(e=>e.date===fmt(d));
     const tag=HOLIDAYS.has(fmt(d))&&d.getDay()!==0&&d.getDay()!==6?"祝日":(d.getDay()===6?"土曜":"日曜");
     const head='<div class="dayhead"><span>'+(d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）"+'</span><span class="tag">'+tag+'</span><span class="line"></span></div>';
-    if(!items.length) return head+'<div class="empty" style="padding:18px 12px">この日のイベントはまだ掲載されていません。</div>';
-    return head+items.map(e=>cardHTML(e,true)).join("");
+    if(!items.length) return head+'<div class="empty" style="padding:18px 12px">この日のイベントはまだ掲載されていません。</div>'+castHTML(fmt(d));
+    return head+items.map(e=>cardHTML(e,true)).join("")+castHTML(fmt(d));
   });
   list.innerHTML=sections.join("");
 }
@@ -160,10 +186,10 @@ function show(offset){
   const items=EVENTS.filter(e=>e.date===fmt(d));
   const list=document.getElementById("list");
   if(!items.length){
-    list.innerHTML='<div class="empty">この日のイベントはまだ掲載されていません。<br>お気軽にお電話でお問い合わせください。</div>';
+    list.innerHTML='<div class="empty">この日のイベントはまだ掲載されていません。<br>お気軽にお電話でお問い合わせください。</div>'+castHTML(fmt(d));
     return;
   }
-  list.innerHTML=items.map(e=>cardHTML(e,false)).join("");
+  list.innerHTML=items.map(e=>cardHTML(e,false)).join("")+castHTML(fmt(d));
 }
 show(0);
 </script>
